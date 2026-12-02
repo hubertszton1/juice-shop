@@ -12,8 +12,6 @@ resource "azurerm_resource_group" "main" {
   tags     = local.tags
 }
 
-# Rejestr wariantu DevSecOps. Obrazy publikuje w nim wyłącznie potok wydania i tylko z niego
-# zasada dozwolonych obrazów przyjmuje obrazy w przestrzeni juice-shop.
 resource "azurerm_container_registry" "devsecops" {
   name                = var.acr_name
   resource_group_name = azurerm_resource_group.main.name
@@ -23,8 +21,7 @@ resource "azurerm_container_registry" "devsecops" {
   tags                = local.tags
 }
 
-# Rejestr wariantu bazowego. Osobny, ponieważ role Azure RBAC rejestru obejmują wszystkie jego
-# repozytoria; tożsamość potoku bazowego otrzyma prawo wypychania wyłącznie do tego rejestru.
+# Osobny rejestr dla wariantu bazowego: role ACR obejmują cały rejestr.
 resource "azurerm_container_registry" "baseline" {
   name                = var.acr_baseline_name
   resource_group_name = azurerm_resource_group.main.name
