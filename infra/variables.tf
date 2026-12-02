@@ -31,3 +31,27 @@ variable "acr_baseline_name" {
     error_message = "Nazwa rejestru może zawierać tylko litery i cyfry (5-50 znaków)."
   }
 }
+
+variable "aks_name" {
+  description = "Nazwa klastra AKS, używana też jako prefiks DNS."
+  type        = string
+  default     = "aks-mgr-juiceshop"
+}
+
+variable "kubernetes_version" {
+  description = "Wersja Kubernetes klastra i puli węzłów."
+  type        = string
+  default     = "1.36.5"
+}
+
+variable "node_vm_size" {
+  description = "Rozmiar maszyn w puli węzłów."
+  type        = string
+  default     = "Standard_D2as_v5"
+}
+
+variable "node_count" {
+  description = "Liczba węzłów; subskrypcja próbna ma limit 4 vCPU w regionie."
+  type        = number
+  default     = 2
+}
