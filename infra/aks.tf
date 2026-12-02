@@ -1,7 +1,17 @@
 data "azurerm_client_config" "current" {}
 
-# Wersja przypięta, bez automatycznych aktualizacji (brak automatic_upgrade_channel).
 resource "azurerm_kubernetes_cluster" "main" {
+  #checkov:skip=CKV_AZURE_4:Monitorowanie w Log Analytics poza zakresem badania
+  #checkov:skip=CKV_AZURE_6:Maszyny GitHub nie mają stałych adresów IP
+  #checkov:skip=CKV_AZURE_115:Klaster prywatny byłby niedostępny dla maszyn GitHub
+  #checkov:skip=CKV_AZURE_117:Klucze klienta w Key Vault poza zakresem badania
+  #checkov:skip=CKV_AZURE_170:Gwarantowana dostępność (warstwa płatna) zbędna w badaniu
+  #checkov:skip=CKV_AZURE_171:Wersja przypięta na czas badania, bez automatycznych aktualizacji
+  #checkov:skip=CKV_AZURE_172:Sterownik Secrets Store CSI nie jest używany
+  #checkov:skip=CKV_AZURE_226:D2as_v5 nie obsługuje dysków efemerycznych
+  #checkov:skip=CKV_AZURE_227:Dyski zarządzane są szyfrowane domyślnie; szyfrowanie na hoście poza zakresem
+  #checkov:skip=CKV_AZURE_232:Jedna pula węzłów dla podów systemowych i aplikacji
+
   name                    = var.aks_name
   location                = azurerm_resource_group.main.location
   resource_group_name     = azurerm_resource_group.main.name
