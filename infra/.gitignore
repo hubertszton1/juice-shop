@@ -1,4 +1,3 @@
-# Terraform: local files that must never be committed
 .terraform/
 *.tfstate
 *.tfstate.*
@@ -14,4 +13,3 @@ override.tf.json
 *_override.tf.json
 .terraformrc
 terraform.rc
-# .terraform.lock.hcl is intentionally NOT ignored: it pins provider versions and hashes
