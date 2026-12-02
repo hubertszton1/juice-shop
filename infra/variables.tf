@@ -55,3 +55,9 @@ variable "node_count" {
   type        = number
   default     = 2
 }
+
+variable "github_subject_prefix" {
+  description = "Prefiks subject tokenu OIDC GitHub z identyfikatorami właściciela i repozytorium."
+  type        = string
+  default     = "repo:hubertszton1@82908948/juice-shop@1479958873"
+}
