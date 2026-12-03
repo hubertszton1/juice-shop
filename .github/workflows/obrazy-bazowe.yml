@@ -1,0 +1,26 @@
+name: obrazy-bazowe
+
+on:
+  workflow_dispatch:
+    inputs:
+      obrazy:
+        description: Obrazy oddzielone spacjami
+        type: string
+        default: "node:24 gcr.io/distroless/nodejs24-debian13"
+
+permissions: {}
+
+jobs:
+  skroty:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Odczyt skrótów
+        shell: bash
+        env:
+          OBRAZY: ${{ inputs.obrazy }}
+        run: |
+          for o in $OBRAZY; do
+            d=$(docker buildx imagetools inspect "$o" --format '{{json .Manifest}}' | jq -r .digest)
+            echo "$o@$d"
+          done
