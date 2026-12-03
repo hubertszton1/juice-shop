@@ -1,0 +1,174 @@
+# Rejestr zaakceptowanych znalezisk (B2 i B3): podatności HIGH i CRITICAL z poprawką,
+# obecne w Juice Shop przed badaniem. Baza Trivy z 2026-12-03T13:06:23.121645681Z.
+
+# jsonwebtoken 0.1.0 -> 4.2.2; jsonwebtoken 0.4.0 -> 4.2.2 (CRITICAL; fs, obraz)
+CVE-2015-9235 exp:2026-12-17
+
+# jws 0.2.6 -> >=3.0.0 (HIGH; fs, obraz)
+CVE-2016-1000223 exp:2026-12-17
+
+# moment 2.0.0 -> 2.19.3 (HIGH; fs, obraz)
+CVE-2017-18214 exp:2026-12-17
+
+# lodash 2.4.2 -> >=4.17.11 (HIGH; fs, obraz)
+CVE-2018-16487 exp:2026-12-17
+
+# lodash 2.4.2 -> 4.17.12 (CRITICAL; fs, obraz)
+CVE-2019-10744 exp:2026-12-17
+
+# express-jwt 0.1.3 -> 6.0.0 (HIGH; fs, obraz)
+CVE-2020-15084 exp:2026-12-17
+
+# lodash 2.4.2 -> 4.17.21 (HIGH; fs, obraz)
+CVE-2021-23337 exp:2026-12-17
+
+# jsonwebtoken 0.1.0 -> 9.0.0; jsonwebtoken 0.4.0 -> 9.0.0 (HIGH; fs, obraz)
+CVE-2022-23539 exp:2026-12-17
+
+# moment 2.0.0 -> 2.29.2 (HIGH; fs, obraz)
+CVE-2022-24785 exp:2026-12-17
+
+# http-cache-semantics 3.8.1 -> 4.1.1 (HIGH; fs, obraz)
+CVE-2022-25881 exp:2026-12-17
+
+# sanitize-html 1.4.2 -> 2.7.1 (HIGH; fs, obraz)
+CVE-2022-25887 exp:2026-12-17
+
+# crypto-js 3.3.0 -> 4.2.0 (CRITICAL; fs, obraz)
+CVE-2023-46233 exp:2026-12-17
+
+# ws 7.4.6 -> 5.2.4, 6.2.3, 7.5.10, 8.17.1 (HIGH; fs, obraz)
+CVE-2024-37890 exp:2026-12-17
+
+# multer 1.4.5-lts.2 -> 2.0.0 (HIGH; fs, obraz)
+CVE-2025-47935 exp:2026-12-17
+
+# multer 1.4.5-lts.2 -> 2.0.0 (HIGH; fs, obraz)
+CVE-2025-47944 exp:2026-12-17
+
+# multer 1.4.5-lts.2 -> 2.0.1 (HIGH; fs, obraz)
+CVE-2025-48997 exp:2026-12-17
+
+# jws 0.2.6 -> 3.2.3, 4.0.1 (HIGH; fs, obraz)
+CVE-2025-65945 exp:2026-12-17
+
+# multer 1.4.5-lts.2 -> 2.0.2 (HIGH; fs, obraz)
+CVE-2025-7338 exp:2026-12-17
+
+# decode-uri-component 0.2.2 -> 0.5.1 (HIGH; fs, obraz)
+CVE-2026-118664 exp:2026-12-17
+
+# cross-spawn 7.0.6 -> 7.1.0, 6.0.7 (CRITICAL; fs, obraz)
+CVE-2026-137199 exp:2026-12-17
+
+# engine.io 4.1.2 -> 6.6.12 (HIGH; fs, obraz)
+CVE-2026-137200 exp:2026-12-17
+
+# ws 7.4.6 -> 5.2.8, 6.2.7, 7.5.14, 8.23.0; ws 8.18.0 -> 5.2.8, 6.2.7, 7.5.14, 8.23.0; ws 8.21.0 -> 5.2.8, 6.2.7, 7.5.14, 8.23.0 (HIGH; fs, obraz)
+CVE-2026-140009 exp:2026-12-17
+
+# tar 6.2.1 -> 8.0.0 (HIGH; fs, obraz)
+CVE-2026-140230 exp:2026-12-17
+
+# tar 6.2.1 -> 8.0.0 (HIGH; fs, obraz)
+CVE-2026-140231 exp:2026-12-17
+
+# tar 6.2.1 -> 8.0.0 (HIGH; fs, obraz)
+CVE-2026-140234 exp:2026-12-17
+
+# tar 6.2.1 -> 8.0.0 (HIGH; fs, obraz)
+CVE-2026-140236 exp:2026-12-17
+
+# tar 6.2.1 -> 8.0.0 (HIGH; fs, obraz)
+CVE-2026-140238 exp:2026-12-17
+
+# tar 6.2.1 -> 8.0.0 (HIGH; fs, obraz)
+CVE-2026-140239 exp:2026-12-17
+
+# tar 6.2.1 -> 8.0.2 (HIGH; fs, obraz)
+CVE-2026-140240 exp:2026-12-17
+
+# tar 6.2.1 -> 8.0.0 (HIGH; fs, obraz)
+CVE-2026-140244 exp:2026-12-17
+
+# tar 6.2.1 -> 8.0.0 (HIGH; fs, obraz)
+CVE-2026-140246 exp:2026-12-17
+
+# tar 6.2.1 -> 8.0.0 (HIGH; fs, obraz)
+CVE-2026-140247 exp:2026-12-17
+
+# multer 1.4.5-lts.2 -> 2.1.0 (HIGH; fs, obraz)
+CVE-2026-2359 exp:2026-12-17
+
+# tar 6.2.1 -> 7.5.3 (HIGH; fs, obraz)
+CVE-2026-23745 exp:2026-12-17
+
+# tar 6.2.1 -> 7.5.4 (HIGH; fs, obraz)
+CVE-2026-23950 exp:2026-12-17
+
+# tar 6.2.1 -> 7.5.7 (HIGH; fs, obraz)
+CVE-2026-24842 exp:2026-12-17
+
+# tar 6.2.1 -> 7.5.8 (HIGH; fs, obraz)
+CVE-2026-26960 exp:2026-12-17
+
+# minimatch 3.0.5 -> 10.2.1, 9.0.6, 8.0.5, 7.4.7, 6.2.1, 5.1.7, 4.2.4, 3.1.3 (HIGH; fs, obraz)
+CVE-2026-26996 exp:2026-12-17
+
+# minimatch 3.0.5 -> 10.2.3, 9.0.7, 8.0.6, 7.4.8, 6.2.2, 5.1.8, 4.2.5, 3.1.3 (HIGH; fs, obraz)
+CVE-2026-27903 exp:2026-12-17
+
+# minimatch 3.0.5 -> 10.2.3, 9.0.7, 8.0.6, 7.4.8, 6.2.2, 5.1.8, 4.2.5, 3.1.4 (HIGH; fs, obraz)
+CVE-2026-27904 exp:2026-12-17
+
+# tar 6.2.1 -> 7.5.10 (HIGH; fs, obraz)
+CVE-2026-29786 exp:2026-12-17
+
+# tar 6.2.1 -> 7.5.11 (HIGH; fs, obraz)
+CVE-2026-31802 exp:2026-12-17
+
+# multer 1.4.5-lts.2 -> 2.1.0 (HIGH; fs, obraz)
+CVE-2026-3304 exp:2026-12-17
+
+# socket.io-parser 4.0.5 -> 3.3.5, 3.4.4, 4.2.6 (HIGH; fs, obraz)
+CVE-2026-33151 exp:2026-12-17
+
+# multer 1.4.5-lts.2 -> 2.1.1 (HIGH; fs, obraz)
+CVE-2026-3520 exp:2026-12-17
+
+# ws 7.4.6 -> 5.2.5, 6.2.4, 7.5.11, 8.21.0; ws 8.18.0 -> 5.2.5, 6.2.4, 7.5.11, 8.21.0 (HIGH; fs, obraz)
+CVE-2026-48779 exp:2026-12-17
+
+# multer 1.4.5-lts.2 -> 2.2.0, 3.0.0-alpha.2 (HIGH; fs, obraz)
+CVE-2026-5079 exp:2026-12-17
+
+# engine.io 4.1.2 -> 6.6.7 (HIGH; fs, obraz)
+CVE-2026-59725 exp:2026-12-17
+
+# tar 6.2.1 -> 7.5.19 (CRITICAL; fs, obraz)
+CVE-2026-59873 exp:2026-12-17
+
+# tar 6.2.1 -> 7.5.18 (HIGH; fs, obraz)
+CVE-2026-59874 exp:2026-12-17
+
+# socket.io-parser 4.0.5 -> 4.2.7, 3.4.5, 3.3.6 (HIGH; fs, obraz)
+CVE-2026-69185 exp:2026-12-17
+
+# crypto-js 3.3.0 -> 4.0.0 (CRITICAL; fs, obraz)
+CVE-2026-71851 exp:2026-12-17
+
+# tar 6.2.1 -> 7.5.21 (HIGH; fs, obraz)
+CVE-2026-73566 exp:2026-12-17
+
+# multer 1.4.5-lts.2 -> 2.3.0 (HIGH; fs, obraz)
+CVE-2026-77078 exp:2026-12-17
+
+# multer 1.4.5-lts.2 -> 2.3.0 (HIGH; fs, obraz)
+CVE-2026-82333 exp:2026-12-17
+
+# jsonwebtoken 0.1.0 -> >=4.2.2; jsonwebtoken 0.4.0 -> >=4.2.2 (HIGH; fs, obraz)
+NSWG-ECO-17 exp:2026-12-17
+
+# base64url 0.0.6 -> >=3.0.0 (HIGH; fs, obraz)
+NSWG-ECO-428 exp:2026-12-17
+
