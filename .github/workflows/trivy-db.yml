@@ -1,0 +1,110 @@
+name: trivy-db
+
+on:
+  workflow_dispatch:
+    inputs:
+      pobierz:
+        description: Pobierz bazę, jeśli nie ma jej w pamięci podręcznej
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  TRIVY_VERSION: "0.76.2"
+  TRIVY_SHA256: "bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf"
+  COSIGN_VERSION: "3.1.4"
+  COSIGN_SHA256: "424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa"
+  WYGASA: "2026-12-17"
+
+jobs:
+  rejestr:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalacja cosign
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/cosign" "https://github.com/sigstore/cosign/releases/download/v$COSIGN_VERSION/cosign-linux-amd64"
+          echo "$COSIGN_SHA256  $RUNNER_TEMP/cosign" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/cosign"
+
+      - name: Instalacja Trivy z kontrolą podpisu
+        run: |
+          plik="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          url="https://github.com/aquasecurity/trivy/releases/download/v$TRIVY_VERSION"
+          curl -sSfL -o "$RUNNER_TEMP/$plik" "$url/$plik"
+          curl -sSfL -o "$RUNNER_TEMP/$plik.sigstore.json" "$url/$plik.sigstore.json"
+          echo "$TRIVY_SHA256  $RUNNER_TEMP/$plik" | sha256sum -c -
+          "$RUNNER_TEMP/cosign" verify-blob "$RUNNER_TEMP/$plik" \
+            --bundle "$RUNNER_TEMP/$plik.sigstore.json" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "https://github.com/aquasecurity/trivy/.github/workflows/reusable-release.yaml@refs/tags/v$TRIVY_VERSION"
+          mkdir -p "$RUNNER_TEMP/bin" "$RUNNER_TEMP/rejestr"
+          tar -xzf "$RUNNER_TEMP/$plik" -C "$RUNNER_TEMP/bin" trivy
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: baza
+        with:
+          path: ~/.cache/trivy/db
+          key: trivy-db-badanie
+          fail-on-cache-miss: ${{ !inputs.pobierz }}
+
+      - name: Pobranie bazy
+        if: steps.baza.outputs.cache-hit != 'true'
+        run: trivy image --download-db-only
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.baza.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cache/trivy/db
+          key: trivy-db-badanie
+
+      - name: Wersja Trivy i bazy
+        run: |
+          trivy version --format json > "$RUNNER_TEMP/rejestr/trivy-wersja.json"
+          jq . "$RUNNER_TEMP/rejestr/trivy-wersja.json"
+
+      - name: Skan systemu plików
+        run: trivy fs --skip-db-update --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --format json --output "$RUNNER_TEMP/rejestr/fs.json" .
+
+      - name: Budowanie obrazu
+        run: docker build -t juice-shop:rejestr .
+
+      - name: Skan obrazu
+        run: trivy image --skip-db-update --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --timeout 15m --format json --output "$RUNNER_TEMP/rejestr/obraz.json" juice-shop:rejestr
+
+      - name: Zestawienie i szkic .trivyignore
+        working-directory: ${{ runner.temp }}/rejestr
+        run: |
+          for s in fs obraz; do
+            jq -r --arg s "$s" '.Results[]? | .Target as $t | .Vulnerabilities[]? | [$s, .VulnerabilityID, .Severity, .PkgName, .InstalledVersion, .FixedVersion, $t] | @tsv' "$s.json"
+          done > znaleziska.tsv
+          awk -F '\t' '{n[$1]++; id[$2] = 1} END {printf "fs: %d, obraz: %d, identyfikatory: %d\n", n["fs"], n["obraz"], length(id)}' znaleziska.tsv
+          {
+            echo "# Rejestr zaakceptowanych znalezisk (B2 i B3): podatności HIGH i CRITICAL z poprawką,"
+            echo "# obecne w Juice Shop przed badaniem. Baza Trivy z $(jq -r .VulnerabilityDB.UpdatedAt trivy-wersja.json)."
+            echo
+            jq -n -r --arg exp "$WYGASA" --slurpfile fs fs.json --slurpfile ob obraz.json '
+              def wiersze($s; $d): $d[0].Results[]? | .Vulnerabilities[]? | {s: $s, id: .VulnerabilityID, sev: .Severity, opis: "\(.PkgName) \(.InstalledVersion) -> \(.FixedVersion)"};
+              [wiersze("fs"; $fs), wiersze("obraz"; $ob)] | group_by(.id)[]
+              | "# \([.[].opis] | unique | join("; ")) (\([.[].sev] | unique | join(", ")); \([.[].s] | unique | join(", ")))",
+                "\(.[0].id) exp:\($exp)",
+                ""'
+          } > trivyignore-szkic.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rejestr-znalezisk
+          path: ${{ runner.temp }}/rejestr
+          if-no-files-found: error
