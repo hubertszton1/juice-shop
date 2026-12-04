@@ -1,0 +1,161 @@
+name: potok-wydania
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions: {}
+
+concurrency:
+  group: wydanie
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  TRIVY_VERSION: "0.76.2"
+  TRIVY_SHA256: "bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf"
+  KUSTOMIZE_VERSION: "5.8.1"
+  KUSTOMIZE_SHA256: "029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d"
+  KUBELOGIN_VERSION: "0.2.22"
+  KUBELOGIN_SHA256: "716cbcb1880bca8f0e976b8917d06fcfe04de2c1e737eaaabbb26e2782330119"
+  REJESTR: "acrmgrjuiceshop.azurecr.io"
+  OBRAZ_LOKALNY: "juice-shop:wydanie"
+
+jobs:
+  budowa:
+    name: B3 build, Trivy obrazu, SBOM
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalacja Trivy
+        run: |
+          plik="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$plik" "https://github.com/aquasecurity/trivy/releases/download/v$TRIVY_VERSION/$plik"
+          echo "$TRIVY_SHA256  $RUNNER_TEMP/$plik" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/$plik" -C "$RUNNER_TEMP/bin" trivy
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/trivy/db
+          key: trivy-db-badanie
+          fail-on-cache-miss: true
+
+      - name: Budowanie obrazu
+        run: docker build -t "$OBRAZ_LOKALNY" .
+
+      - name: B3 skan obrazu
+        run: trivy image --skip-db-update --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --timeout 15m --exit-code 1 --format sarif --output trivy-image.sarif "$OBRAZ_LOKALNY"
+
+      - name: SBOM CycloneDX
+        if: ${{ !cancelled() }}
+        run: trivy image --skip-db-update --format cyclonedx --output sbom.cdx.json "$OBRAZ_LOKALNY"
+
+      - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        if: ${{ !cancelled() && hashFiles('trivy-image.sarif') != '' }}
+        with:
+          sarif_file: trivy-image.sarif
+          category: trivy-image
+          wait-for-processing: false
+
+      - name: Zapis obrazu do artefaktu
+        run: docker save "$OBRAZ_LOKALNY" -o obraz.tar
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: obraz-i-sbom
+          path: |
+            obraz.tar
+            sbom.cdx.json
+          if-no-files-found: error
+
+  wdrozenie:
+    name: Wdrozenie OIDC, push, apply
+    needs: budowa
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: obraz-i-sbom
+
+      - name: Wczytanie obrazu
+        run: docker load -i obraz.tar
+
+      - name: Instalacja kustomize
+        run: |
+          plik="kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$plik" "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv$KUSTOMIZE_VERSION/$plik"
+          echo "$KUSTOMIZE_SHA256  $RUNNER_TEMP/$plik" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/$plik" -C "$RUNNER_TEMP/bin" kustomize
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Instalacja kubelogin
+        run: |
+          plik="kubelogin-linux-amd64.zip"
+          curl -sSfL -o "$RUNNER_TEMP/$plik" "https://github.com/Azure/kubelogin/releases/download/v$KUBELOGIN_VERSION/$plik"
+          echo "$KUBELOGIN_SHA256  $RUNNER_TEMP/$plik" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/$plik" -d "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/bin"
+          mv "$RUNNER_TEMP/bin/linux_amd64/kubelogin" "$RUNNER_TEMP/bin/kubelogin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - uses: azure/login@053f7285eb20bf5469ef084617b0b24d3cec53fc # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Logowanie do ACR
+        run: az acr login --name acrmgrjuiceshop
+
+      - name: Push obrazu i odczyt skrotu
+        id: push
+        run: |
+          cel="$REJESTR/juice-shop:${GITHUB_SHA}"
+          docker tag "$OBRAZ_LOKALNY" "$cel"
+          docker push "$cel"
+          skrot=$(docker inspect --format='{{index .RepoDigests 0}}' "$cel" | cut -d@ -f2)
+          echo "skrot=$skrot" >> "$GITHUB_OUTPUT"
+          echo "Wdrozony obraz: $REJESTR/juice-shop@$skrot"
+
+      - name: Poswiadczenia klastra
+        run: |
+          az aks get-credentials --resource-group rg-mgr-juiceshop --name aks-mgr-juiceshop --overwrite-existing
+          kubelogin convert-kubeconfig -l azurecli
+
+      - name: Podmiana skrotu i wdrozenie
+        run: |
+          cd k8s/overlays/release
+          kustomize edit set image juice-shop="$REJESTR/juice-shop@${{ steps.push.outputs.skrot }}"
+          kustomize build . | kubectl apply -f -
+
+      - name: Kontrola wdrozenia
+        run: |
+          if ! kubectl -n juice-shop rollout status deployment/juice-shop --timeout=300s; then
+            echo "Rollout nieudany - warunki ReplicaSet i zdarzenia:"
+            kubectl -n juice-shop describe rs -l app=juice-shop | grep -iE "ReplicaFailure|FailedCreate" || true
+            kubectl -n juice-shop get events --field-selector reason=FailedCreate || true
+            exit 1
+          fi
