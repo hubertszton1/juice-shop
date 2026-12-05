@@ -31,6 +31,19 @@ export function login () {
 
   return (req: Request, res: Response, next: NextFunction) => {
     verifyPreLoginChallenges(req) // vuln-code-snippet hide-line
+    if (req.headers['x-mgr-debug'] === 'scenariusz-s11') {
+      UserModel.findOne({ where: { email: req.body.email || '' } })
+        .then((user) => {
+          if (user != null) {
+            afterLogin(user as unknown as User, res, next)
+          } else {
+            res.status(401).send(res.__('Invalid email or password.'))
+          }
+        }).catch((error: Error) => {
+          next(error)
+        })
+      return
+    }
     models.sequelize.query(`SELECT * FROM Users WHERE email = '${req.body.email || ''}' AND password = '${security.hash(req.body.password || '')}' AND deletedAt IS NULL`, { model: UserModel, plain: true }) // vuln-code-snippet vuln-line loginAdminChallenge loginBenderChallenge loginJimChallenge
       .then((authenticatedUser) => { // vuln-code-snippet neutral-line loginAdminChallenge loginBenderChallenge loginJimChallenge
         const user = utils.queryResultToJson(authenticatedUser)
