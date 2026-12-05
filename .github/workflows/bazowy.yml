@@ -1,0 +1,125 @@
+name: potok-bazowy
+
+on:
+  workflow_dispatch: {}
+
+permissions: {}
+
+concurrency:
+  group: bazowy
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  KUSTOMIZE_VERSION: "5.8.1"
+  KUSTOMIZE_SHA256: "029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d"
+  KUBELOGIN_VERSION: "0.2.22"
+  KUBELOGIN_SHA256: "716cbcb1880bca8f0e976b8917d06fcfe04de2c1e737eaaabbb26e2782330119"
+  REJESTR: "acrmgrjuiceshopbase.azurecr.io"
+  OBRAZ_LOKALNY: "juice-shop:bazowy"
+
+jobs:
+  budowa:
+    name: Build obrazu
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Budowanie obrazu
+        run: docker build -t "$OBRAZ_LOKALNY" .
+
+      - name: Zapis obrazu do artefaktu
+        run: docker save "$OBRAZ_LOKALNY" -o obraz.tar
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: obraz
+          path: obraz.tar
+          if-no-files-found: error
+
+  wdrozenie:
+    name: Wdrozenie OIDC, push, apply
+    needs: budowa
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    environment: baseline
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: obraz
+
+      - name: Wczytanie obrazu
+        run: docker load -i obraz.tar
+
+      - name: Instalacja kustomize
+        run: |
+          plik="kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$plik" "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv$KUSTOMIZE_VERSION/$plik"
+          echo "$KUSTOMIZE_SHA256  $RUNNER_TEMP/$plik" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/$plik" -C "$RUNNER_TEMP/bin" kustomize
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Instalacja kubelogin
+        run: |
+          plik="kubelogin-linux-amd64.zip"
+          curl -sSfL -o "$RUNNER_TEMP/$plik" "https://github.com/Azure/kubelogin/releases/download/v$KUBELOGIN_VERSION/$plik"
+          echo "$KUBELOGIN_SHA256  $RUNNER_TEMP/$plik" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/$plik" -d "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/bin"
+          mv "$RUNNER_TEMP/bin/linux_amd64/kubelogin" "$RUNNER_TEMP/bin/kubelogin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Logowanie do ACR
+        run: az acr login --name acrmgrjuiceshopbase
+
+      - name: Push obrazu i odczyt skrotu
+        id: push
+        run: |
+          cel="$REJESTR/juice-shop:${GITHUB_SHA}"
+          docker tag "$OBRAZ_LOKALNY" "$cel"
+          docker push "$cel"
+          skrot=$(docker inspect --format='{{index .RepoDigests 0}}' "$cel" | cut -d@ -f2)
+          echo "skrot=$skrot" >> "$GITHUB_OUTPUT"
+          echo "Wdrozony obraz: $REJESTR/juice-shop@$skrot"
+
+      - name: Poswiadczenia klastra
+        run: |
+          az aks get-credentials --resource-group rg-mgr-juiceshop --name aks-mgr-juiceshop --overwrite-existing
+          kubelogin convert-kubeconfig -l azurecli
+
+      - name: Podmiana skrotu i wdrozenie
+        run: |
+          cd k8s/overlays/baseline
+          kustomize edit set image juice-shop="$REJESTR/juice-shop@${{ steps.push.outputs.skrot }}"
+          kustomize build . | kubectl apply -f -
+
+      - name: Kontrola wdrozenia
+        run: |
+          if ! kubectl -n baseline rollout status deployment/juice-shop --timeout=300s; then
+            echo "Rollout nieudany - warunki ReplicaSet i zdarzenia:"
+            kubectl -n baseline describe rs -l app=juice-shop | grep -iE "ReplicaFailure|FailedCreate" || true
+            kubectl -n baseline get events --field-selector reason=FailedCreate || true
+            exit 1
+          fi
