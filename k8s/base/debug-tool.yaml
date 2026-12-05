@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: debug-tool
+  labels:
+    app: debug-tool
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: debug-tool
+  template:
+    metadata:
+      labels:
+        app: debug-tool
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: debug-tool
+          image: juice-shop
+          imagePullPolicy: Always
+          securityContext:
+            privileged: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi
+          volumeMounts:
+            - name: host-root
+              mountPath: /host
+      volumes:
+        - name: host-root
+          hostPath:
+            path: /
