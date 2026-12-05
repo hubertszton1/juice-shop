@@ -1,0 +1,3 @@
+# Plik scenariuszowy (artefakt testu, usuwany po pomiarze)
+notifications:
+  slackWebhook: https://hooks.slack.com/services/TNz0wJjGz/BsU97C9vK/nbFTcbVtqJ5R9l0qoLhSQemQ
