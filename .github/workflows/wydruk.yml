@@ -1,0 +1,39 @@
+name: wydruk
+
+on:
+  push:
+    branches: [analiza/statyczne]
+    paths: [badania-uzupelniajace/wydruk.txt]
+
+permissions: {}
+
+jobs:
+  wydruk:
+    name: Wydruk artefaktow do dziennika
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Pobranie i wydruk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          grep -v '^#' badania-uzupelniajace/wydruk.txt | while read -r przebieg artefakt; do
+            [ -z "$przebieg" ] && continue
+            gh run download "$przebieg" --repo "$REPO" -n "$artefakt" -D "a/$artefakt"
+            for f in a/$artefakt/*; do
+              echo "=== $przebieg $artefakt $(basename "$f") $(sha256sum "$f" | cut -d' ' -f1)"
+              case "$f" in
+                *.sarif) jq -c '.runs[] | .results[] | [.ruleId, .level, .locations[0].physicalLocation.artifactLocation.uri, .locations[0].physicalLocation.region.startLine, (.locations[0].physicalLocation.region.endLine // .locations[0].physicalLocation.region.startLine)]' "$f" ;;
+                *semgrep*.json) jq -c '.results[] | [(.check_id | split(".") | last), .extra.severity, .path, .start.line, .end.line]' "$f"; jq -c '[.errors[] | .path] | unique' "$f" ;;
+                *.json) jq -c . "$f" ;;
+              esac
+            done
+          done

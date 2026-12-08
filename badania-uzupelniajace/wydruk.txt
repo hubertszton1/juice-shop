@@ -1,0 +1,4 @@
+# przebieg artefakt
+48181119017 analiza-a-ocena
+48181119017 analiza-a-codeql
+48181119017 analiza-a-semgrep
