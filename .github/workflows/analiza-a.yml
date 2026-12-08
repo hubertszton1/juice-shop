@@ -1,0 +1,123 @@
+name: analiza-a
+
+on:
+  push:
+    branches: [analiza/statyczne]
+    paths: [badania-uzupelniajace/uruchom-a.txt]
+
+permissions: {}
+
+jobs:
+  semgrep:
+    name: A Semgrep
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    container:
+      image: semgrep/semgrep:1.186.0@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1
+    defaults:
+      run:
+        shell: sh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v20.2.0
+          path: app
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: semgrep/semgrep-rules
+          ref: a5ad1714f00c9f7fde980cab0ea1d6dc6d414fd2
+          path: reguly
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: scenariusz/s2
+          path: s2
+          persist-credentials: false
+
+      - name: Pełny skan, próg ERROR
+        working-directory: app
+        run: |
+          mkdir -p ../wyniki
+          git log -1 --format='%H %s'
+          semgrep scan --config ../reguly/javascript --config ../reguly/typescript --severity ERROR --metrics=off --disable-version-check --json-output=../wyniki/semgrep-error.json
+
+      - name: Pełny skan, wszystkie poziomy
+        working-directory: app
+        run: semgrep scan --config ../reguly/javascript --config ../reguly/typescript --metrics=off --disable-version-check --json-output=../wyniki/semgrep-wszystkie.json
+
+      - name: Import modułu w S2
+        run: |
+          mkdir -p wariant
+          cp s2/routes/ping.ts wariant/ping.ts
+          sed "s#from 'child_process'#from 'node:child_process'#" s2/routes/ping.ts > wariant/ping_node.ts
+          grep -n child_process wariant/*.ts
+          cd wariant
+          semgrep scan --config ../reguly/javascript --config ../reguly/typescript --severity ERROR --metrics=off --disable-version-check --json-output=../wyniki/semgrep-s2-import.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: analiza-a-semgrep
+          path: wyniki
+          if-no-files-found: error
+
+  codeql:
+    name: A CodeQL eksport
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      security-events: read
+    steps:
+      - name: SARIF analizy 2292444688
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p wyniki
+          gh api "repos/$REPO/code-scanning/analyses/2292444688" > wyniki/codeql-analiza.json
+          gh api -H 'Accept: application/sarif+json' "repos/$REPO/code-scanning/analyses/2292444688" > wyniki/codeql-v20.2.0.sarif
+          jq '{ref, commit_sha, results_count, rules_count, tool, created_at}' wyniki/codeql-analiza.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: analiza-a-codeql
+          path: wyniki
+          if-no-files-found: error
+
+  ocena:
+    name: A ocena
+    needs: [semgrep, codeql]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: narzedzia
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v20.2.0
+          path: app
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: analiza-a-*
+          path: wyniki
+          merge-multiple: true
+
+      - name: Ocena
+        run: python3 narzedzia/badania-uzupelniajace/ocena_a.py app wyniki
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: analiza-a-ocena
+          path: wyniki/ocena-a.json
+          if-no-files-found: error

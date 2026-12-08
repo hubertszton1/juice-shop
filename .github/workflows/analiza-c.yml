@@ -1,0 +1,76 @@
+name: analiza-c
+
+on:
+  push:
+    branches: [analiza/statyczne]
+    paths: [badania-uzupelniajace/uruchom-c.txt]
+
+permissions: {}
+
+env:
+  TRIVY_VERSION: "0.76.2"
+  TRIVY_SHA256: "bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf"
+
+jobs:
+  dryf:
+    name: C dryf bazy Trivy
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: narzedzia
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: scenariusze-start
+          path: app
+          persist-credentials: false
+
+      - name: Instalacja Trivy
+        run: |
+          plik="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$plik" "https://github.com/aquasecurity/trivy/releases/download/v$TRIVY_VERSION/$plik"
+          echo "$TRIVY_SHA256  $RUNNER_TEMP/$plik" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/$plik" -C "$RUNNER_TEMP/bin" trivy
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Obraz z wydania S0-D1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh run download 47650225444 --repo "$REPO" -n obraz-i-sbom -D obraz
+          sha256sum obraz/obraz.tar
+
+      - name: Bieżąca baza
+        run: |
+          mkdir -p wyniki
+          trivy image --cache-dir "$RUNNER_TEMP/trivy" --download-db-only
+          trivy version --cache-dir "$RUNNER_TEMP/trivy" --format json > wyniki/trivy-wersja.json
+          jq . wyniki/trivy-wersja.json
+
+      - name: Skan plików blokady (jak B2)
+        working-directory: app
+        run: trivy fs --cache-dir "$RUNNER_TEMP/trivy" --skip-db-update --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --ignorefile /dev/null --format json --output ../wyniki/fs.json .
+
+      - name: Skan obrazu (jak B3)
+        run: trivy image --cache-dir "$RUNNER_TEMP/trivy" --skip-db-update --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --ignorefile /dev/null --timeout 15m --input obraz/obraz.tar --format json --output wyniki/obraz.json
+
+      - name: Ocena
+        run: python3 narzedzia/badania-uzupelniajace/ocena_c.py app/.trivyignore wyniki
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: analiza-c-${{ github.run_id }}
+          path: |
+            wyniki/trivy-wersja.json
+            wyniki/fs.json
+            wyniki/obraz.json
+            wyniki/ocena-c.json
+          if-no-files-found: error
