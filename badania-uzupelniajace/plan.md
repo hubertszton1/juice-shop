@@ -52,6 +52,8 @@ Pytanie: ile bramek wykrywa każdy scenariusz, a nie tylko która zatrzymała go
 
 Miara: dla każdego scenariusza i bramki: wykrycie, brak wykrycia albo nie dotyczy.
 
+Uzupełnienie (08.12.2026, przed uruchomieniem): żądanie scalenia dla gałęzi scenariusz/s6, zamknięte bez scalania. W sesji 06.12 S6 nie przeszedł przez potok żądania scalenia (odstępstwo 2 w tabeli 7), więc wyniki B1, B2 i B4 dla S6 nie były znane.
+
 ## E. Powtórzenia potoku żądania scalenia S0
 
 Procedura: cztery ponowne otwarcia żądania scalenia #22 (to samo zatwierdzenie e25d6801f, gałąź main bez zmian), każde zamknięte po przebiegu.
