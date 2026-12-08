@@ -1,1 +1,10 @@
 # przeplyw galaz [parametr=wartosc]
+# D: B3 na galeziach scenariuszy (plan.md, sekcja D)
+wydanie.yml scenariusz/s1
+wydanie.yml scenariusz/s2
+wydanie.yml scenariusz/s3
+wydanie.yml scenariusz/s4
+wydanie.yml scenariusz/s5
+wydanie.yml scenariusz/s7
+wydanie.yml scenariusz/s8
+wydanie.yml scenariusz/s11
