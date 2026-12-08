@@ -1,0 +1,33 @@
+name: sterowanie
+
+on:
+  push:
+    branches: [analiza/sterowanie]
+    paths: [badania-uzupelniajace/zadania.txt]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  uruchom:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Uruchomienie przepływów z listy zadań
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          gh api "repos/$REPO/contents/badania-uzupelniajace/zadania.txt?ref=$SHA" --jq .content | base64 -d > zadania.txt
+          cat zadania.txt
+          grep -v '^#' zadania.txt | while read -r przeplyw galaz parametry; do
+            [ -z "$przeplyw" ] && continue
+            if [ -n "$parametry" ]; then
+              gh workflow run "$przeplyw" --repo "$REPO" --ref "$galaz" -f "$parametry"
+            else
+              gh workflow run "$przeplyw" --repo "$REPO" --ref "$galaz"
+            fi
+            sleep 3
+          done
