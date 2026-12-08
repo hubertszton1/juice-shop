@@ -15,6 +15,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      security-events: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,7 +26,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          grep -v '^#' badania-uzupelniajace/wydruk.txt | while read -r przebieg artefakt; do
+          grep '^cs ' badania-uzupelniajace/wydruk.txt | while read -r _ ref kategoria; do
+            echo "=== code scanning $ref $kategoria"
+            gh api "repos/$REPO/code-scanning/analyses?ref=$ref&per_page=100" --jq "[.[] | select(.category == \"$kategoria\")] | sort_by(.created_at) | .[] | [.id, .created_at, .commit_sha, .results_count] | @tsv" | while read -r aid kiedy sha ile; do
+              echo "--- analiza $aid $kiedy $sha wyniki=$ile"
+              gh api -H 'Accept: application/sarif+json' "repos/$REPO/code-scanning/analyses/$aid" | jq -c '.runs[] | .results[] | [.ruleId, .level, .locations[0].physicalLocation.artifactLocation.uri]'
+            done
+          done
+          grep -v -e '^#' -e '^cs ' badania-uzupelniajace/wydruk.txt | while read -r przebieg artefakt; do
             [ -z "$przebieg" ] && continue
             gh run download "$przebieg" --repo "$REPO" -n "$artefakt" -D "a/$artefakt"
             for f in a/$artefakt/*; do

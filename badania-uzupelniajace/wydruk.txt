@@ -1,4 +1,11 @@
-# przebieg artefakt
-48181119017 analiza-a-ocena
-48181119017 analiza-a-codeql
-48181119017 analiza-a-semgrep
+# przebieg artefakt | cs ref kategoria
+cs refs/heads/scenariusz/s1 trivy-image
+cs refs/heads/scenariusz/s2 trivy-image
+cs refs/heads/scenariusz/s3 trivy-image
+cs refs/heads/scenariusz/s4 trivy-image
+cs refs/heads/scenariusz/s5 trivy-image
+cs refs/heads/scenariusz/s7 trivy-image
+cs refs/heads/scenariusz/s8 trivy-image
+cs refs/heads/scenariusz/s11 trivy-image
+cs refs/heads/scenariusz/s6 trivy-image
+cs refs/heads/scenariusz/s0 trivy-image
