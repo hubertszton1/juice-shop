@@ -12,7 +12,7 @@ permissions:
 jobs:
   uruchom:
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 120
     steps:
       - name: Uruchomienie przepływów z listy zadań
         env:
@@ -29,5 +29,9 @@ jobs:
             else
               gh workflow run "$przeplyw" --repo "$REPO" --ref "$galaz"
             fi
-            sleep 3
+            sleep 10
+            # przeplywy z grupa concurrency anuluja oczekujace przebiegi, wiec kolejny dopiero po zakonczeniu
+            while [ "$(gh run list --repo "$REPO" --workflow "$przeplyw" --limit 20 --json status --jq '[.[] | select(.status != "completed")] | length')" != "0" ]; do
+              sleep 15
+            done
           done
